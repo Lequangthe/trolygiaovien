@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -41,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import com.trolygiaovien.domain.ExcelTimetablePpctImporterExporter
 import com.trolygiaovien.domain.ParsedPpctEntry
 import com.trolygiaovien.domain.ParsedTimetableEntry
+import com.trolygiaovien.domain.getFullSurveyPpctEntries
 
 enum class TimetableTab { TKB, PPCT }
 
@@ -48,6 +50,7 @@ enum class TimetableTab { TKB, PPCT }
 fun TimetablePpctModuleScreen() {
     val context = LocalContext.current
     var selectedTab by remember { mutableStateOf(TimetableTab.TKB) }
+    var selectedSubjectFilter by remember { mutableStateOf("ALL") }
 
     val timetableList = remember {
         mutableStateListOf(
@@ -62,12 +65,29 @@ fun TimetablePpctModuleScreen() {
     }
 
     val ppctList = remember {
-        mutableStateListOf(
-            ParsedPpctEntry(1, "Tuần 1", "1", "Ôn tập các số đến 1000", "Bắt buộc"),
-            ParsedPpctEntry(2, "Tuần 1", "2", "Cộng trừ trong phạm vi 1000", ""),
-            ParsedPpctEntry(3, "Tuần 1", "3", "Tập đọc - Cậu học sinh mới", "Tiếng Việt"),
-            ParsedPpctEntry(4, "Tuần 1", "4", "Chính tả - Nghe viết", "Tiếng Việt")
-        )
+        mutableStateListOf<ParsedPpctEntry>().apply {
+            addAll(getFullSurveyPpctEntries())
+        }
+    }
+
+    val subjectFilters = listOf(
+        "ALL" to "Tất cả Môn",
+        "Toán" to "Toán",
+        "Tiếng Việt" to "Tiếng Việt",
+        "HĐTN" to "HĐTN",
+        "TNXH" to "TNXH",
+        "Tiếng Anh" to "Tiếng Anh",
+        "Đạo đức" to "Đạo đức",
+        "Mỹ Thuật" to "Mỹ Thuật",
+        "Âm Nhạc" to "Âm Nhạc",
+        "Tin Học" to "Tin Học",
+        "Công Nghệ" to "Công Nghệ",
+        "TC-Toán" to "TC-Toán",
+        "TC - TV" to "TC-TV"
+    )
+
+    val filteredPpctList = ppctList.filter {
+        selectedSubjectFilter == "ALL" || it.notes.contains(selectedSubjectFilter, ignoreCase = true) || it.notes == selectedSubjectFilter
     }
 
     // SAF Launchers
@@ -254,15 +274,32 @@ fun TimetablePpctModuleScreen() {
                 }
             }
         } else {
+            // Subject Filter Bar for PPCT
+            LazyRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                items(subjectFilters) { (filterKey, labelText) ->
+                    FilterChip(
+                        selected = selectedSubjectFilter == filterKey,
+                        onClick = { selectedSubjectFilter = filterKey },
+                        label = { Text(labelText) }
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
             Text(
-                text = "Phân phối chương trình (${ppctList.size} bài)",
+                text = "Phân phối chương trình Lớp 3A6 (${filteredPpctList.size} bài)",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary
             )
             Spacer(modifier = Modifier.height(8.dp))
+
             LazyColumn {
-                items(ppctList) { entry ->
+                items(filteredPpctList) { entry ->
                     Card(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -276,12 +313,25 @@ fun TimetablePpctModuleScreen() {
                                 .fillMaxWidth()
                                 .padding(12.dp)
                         ) {
-                            Text(
-                                text = "Tiết PPCT ${entry.periodPpct} • ${entry.week}",
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary
-                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = "Tiết PPCT ${entry.periodPpct} • ${entry.week}",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                                if (entry.notes.isNotEmpty()) {
+                                    Text(
+                                        text = entry.notes,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                            }
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
                                 text = entry.lessonName,
@@ -289,13 +339,6 @@ fun TimetablePpctModuleScreen() {
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
-                            if (entry.notes.isNotEmpty()) {
-                                Text(
-                                    text = "Ghi chú: ${entry.notes}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
-                                )
-                            }
                         }
                     }
                 }
