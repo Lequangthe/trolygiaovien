@@ -54,13 +54,47 @@ fun TimetablePpctModuleScreen() {
 
     val timetableList = remember {
         mutableStateListOf(
+            // Thứ 2
             ParsedTimetableEntry("Thứ 2", "Sáng", 1, "Hoạt động trải nghiệm (Sinh hoạt dưới cờ)", "3A6"),
             ParsedTimetableEntry("Thứ 2", "Sáng", 2, "Tiếng Việt (Tập đọc)", "3A6"),
             ParsedTimetableEntry("Thứ 2", "Sáng", 3, "Tiếng Việt (Việt ngữ)", "3A6"),
             ParsedTimetableEntry("Thứ 2", "Sáng", 4, "Toán (Ôn tập phép tính)", "3A6"),
             ParsedTimetableEntry("Thứ 2", "Chiều", 2, "TC - TV (Luyện đọc & viết)", "3A6"),
             ParsedTimetableEntry("Thứ 2", "Chiều", 3, "Tự nhiên & Xã hội (Họ hàng nội ngoại)", "3A6"),
-            ParsedTimetableEntry("Thứ 2", "Chiều", 4, "TC - Toán (Luyện giải bài tập)", "3A6")
+            ParsedTimetableEntry("Thứ 2", "Chiều", 4, "TC - Toán (Luyện giải bài tập)", "3A6"),
+
+            // Thứ 3
+            ParsedTimetableEntry("Thứ 3", "Sáng", 1, "Toán (Cộng trừ số có 3 chữ số)", "3A6"),
+            ParsedTimetableEntry("Thứ 3", "Sáng", 2, "Tiếng Việt (Chính tả)", "3A6"),
+            ParsedTimetableEntry("Thứ 3", "Sáng", 3, "Tự nhiên & Xã hội (Trường học của em)", "3A6"),
+            ParsedTimetableEntry("Thứ 3", "Sáng", 4, "Tiếng Anh (Unit 1)", "3A6"),
+            ParsedTimetableEntry("Thứ 3", "Chiều", 2, "Giáo dục thể chất (Đội hình đội ngũ)", "3A6"),
+            ParsedTimetableEntry("Thứ 3", "Chiều", 3, "Tin học (Khám phá máy tính)", "3A6"),
+            ParsedTimetableEntry("Thứ 3", "Chiều", 4, "Tiếng Anh (Unit 1: Lesson 2)", "3A6"),
+
+            // Thứ 4
+            ParsedTimetableEntry("Thứ 4", "Sáng", 1, "Tiếng Việt (Luyện từ và câu)", "3A6"),
+            ParsedTimetableEntry("Thứ 4", "Sáng", 2, "Âm nhạc (Học hát bài mới)", "3A6"),
+            ParsedTimetableEntry("Thứ 4", "Sáng", 3, "Tiếng Việt (Tập làm văn)", "3A6"),
+            ParsedTimetableEntry("Thứ 4", "Sáng", 4, "Toán (Bảng nhân & chia)", "3A6"),
+            ParsedTimetableEntry("Thứ 4", "Chiều", 2, "Đạo đức (Kính trọng thầy cô)", "3A6"),
+            ParsedTimetableEntry("Thứ 4", "Chiều", 3, "TC - TV (Rèn kỹ năng đọc)", "3A6"),
+            ParsedTimetableEntry("Thứ 4", "Chiều", 4, "Tiếng Anh (Unit 1: Review)", "3A6"),
+
+            // Thứ 5
+            ParsedTimetableEntry("Thứ 5", "Sáng", 1, "Tiếng Việt (Tập đọc câu chuyện)", "3A6"),
+            ParsedTimetableEntry("Thứ 5", "Sáng", 2, "Tiếng Anh (Unit 2: Family)", "3A6"),
+            ParsedTimetableEntry("Thứ 5", "Sáng", 3, "Hoạt động trải nghiệm (Rèn luyện)", "3A6"),
+            ParsedTimetableEntry("Thứ 5", "Sáng", 4, "Toán (Luyện tập hình học)", "3A6"),
+            ParsedTimetableEntry("Thứ 5", "Chiều", 2, "TC - Toán (Giải toán có lời văn)", "3A6"),
+            ParsedTimetableEntry("Thứ 5", "Chiều", 3, "Công nghệ (Đồ dùng học tập)", "3A6"),
+            ParsedTimetableEntry("Thứ 5", "Chiều", 4, "Mĩ thuật (Vẽ tranh tự chọn)", "3A6"),
+
+            // Thứ 6
+            ParsedTimetableEntry("Thứ 6", "Sáng", 1, "Toán (Kiểm tra & luyện tập)", "3A6"),
+            ParsedTimetableEntry("Thứ 6", "Sáng", 2, "Tiếng Việt (Đọc mở rộng)", "3A6"),
+            ParsedTimetableEntry("Thứ 6", "Sáng", 3, "Giáo dục thể chất (Bài tập chung)", "3A6"),
+            ParsedTimetableEntry("Thứ 6", "Sáng", 4, "Hoạt động trải nghiệm (Sinh hoạt lớp)", "3A6")
         )
     }
 

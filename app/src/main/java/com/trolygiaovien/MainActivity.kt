@@ -9,6 +9,7 @@ import androidx.compose.runtime.getValue
 import com.trolygiaovien.ui.MainScreen
 import com.trolygiaovien.ui.theme.ThemeViewModel
 import com.trolygiaovien.ui.theme.TroLyGiaoVienTheme
+import com.trolygiaovien.util.ScreenMetricsLogger
 import dagger.hilt.android.AndroidEntryPoint
 
 @AndroidEntryPoint
@@ -27,6 +28,8 @@ class MainActivity : ComponentActivity() {
                 themeMode = themeMode,
                 colorPalette = colorPalette
             ) {
+                ScreenMetricsLogger.LogScreenMetrics()
+
                 MainScreen(
                     currentThemeMode = themeMode,
                     onThemeChanged = { newMode ->
