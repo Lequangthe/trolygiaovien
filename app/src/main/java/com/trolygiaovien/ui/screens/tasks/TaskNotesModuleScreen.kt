@@ -2,7 +2,6 @@ package com.trolygiaovien.ui.screens.tasks
 
 import android.widget.Toast
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,6 +17,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -33,7 +34,6 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -74,6 +74,9 @@ fun TaskNotesModuleScreen() {
     var selectedCategory by remember { mutableStateOf("ALL") }
     var showNewMeetingDialog by remember { mutableStateOf(false) }
     var showDatePickerDialog by remember { mutableStateOf(false) }
+
+    var editingTask by remember { mutableStateOf<MockTaskItem?>(null) }
+    var taskToDelete by remember { mutableStateOf<MockTaskItem?>(null) }
 
     var selectedTaskDate by remember { mutableStateOf(LocalDate.now().format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))) }
 
@@ -118,36 +121,48 @@ fun TaskNotesModuleScreen() {
             .background(MaterialTheme.colorScheme.background)
             .padding(16.dp)
     ) {
-        // Filter Chips
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            FilterChip(
-                selected = selectedCategory == "ALL",
-                onClick = { selectedCategory = "ALL" },
-                label = { Text("Tất cả") }
-            )
-            FilterChip(
-                selected = selectedCategory == "CUOC_HOP",
-                onClick = { selectedCategory = "CUOC_HOP" },
-                label = { Text("Ghi chép Cuộc họp") }
-            )
-            FilterChip(
-                selected = selectedCategory == "CHUYEN_MON",
-                onClick = { selectedCategory = "CHUYEN_MON" },
-                label = { Text("Chuyên môn") }
-            )
-            FilterChip(
-                selected = selectedCategory == "CHU_NHIEM",
-                onClick = { selectedCategory = "CHU_NHIEM" },
-                label = { Text("Chủ nhiệm") }
-            )
+        // Filter Chips (2 buttons per row)
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                FilterChip(
+                    selected = selectedCategory == "ALL",
+                    onClick = { selectedCategory = "ALL" },
+                    label = { Text("Tất cả") },
+                    modifier = Modifier.weight(1f)
+                )
+                FilterChip(
+                    selected = selectedCategory == "CUOC_HOP",
+                    onClick = { selectedCategory = "CUOC_HOP" },
+                    label = { Text("Ghi chép Cuộc họp") },
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            Spacer(modifier = Modifier.height(4.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                FilterChip(
+                    selected = selectedCategory == "CHUYEN_MON",
+                    onClick = { selectedCategory = "CHUYEN_MON" },
+                    label = { Text("Chuyên môn") },
+                    modifier = Modifier.weight(1f)
+                )
+                FilterChip(
+                    selected = selectedCategory == "CHU_NHIEM",
+                    onClick = { selectedCategory = "CHU_NHIEM" },
+                    label = { Text("Chủ nhiệm") },
+                    modifier = Modifier.weight(1f)
+                )
+            }
         }
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        // Quick Add Bar with Date Selector Button
+        // Quick Add Input Field (Slightly Rounded Rectangle 12dp)
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
@@ -158,6 +173,7 @@ fun TaskNotesModuleScreen() {
                 label = { Text("Thêm nhắc việc mới...") },
                 modifier = Modifier.weight(1f),
                 singleLine = true,
+                shape = RoundedCornerShape(12.dp),
                 trailingIcon = {
                     IconButton(onClick = { showDatePickerDialog = true }) {
                         Icon(Icons.Default.CalendarMonth, contentDescription = "Chọn ngày", tint = MaterialTheme.colorScheme.primary)
@@ -181,21 +197,27 @@ fun TaskNotesModuleScreen() {
                         Toast.makeText(context, "Đã thêm việc mới ngày $selectedTaskDate!", Toast.LENGTH_SHORT).show()
                     }
                 },
+                shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
             ) {
                 Text("+ Thêm")
             }
         }
 
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(10.dp))
 
-        OutlinedButton(
+        // Prominent Create Meeting Note Button
+        Button(
             onClick = { showNewMeetingDialog = true },
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp),
+            shape = RoundedCornerShape(12.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
         ) {
-            Icon(Icons.Default.Groups, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-            Spacer(modifier = Modifier.width(6.dp))
-            Text("📝 TẠO BIÊN BẢN / GHI CHÉP CUỘC HỌP MỚI")
+            Icon(Icons.Default.Groups, contentDescription = null, tint = Color.White)
+            Spacer(modifier = Modifier.width(8.dp))
+            Text("📝 TẠO BIÊN BẢN / GHI CHÉP CUỘC HỌP MỚI", fontWeight = FontWeight.Bold, color = Color.White)
         }
 
         Spacer(modifier = Modifier.height(12.dp))
@@ -218,30 +240,57 @@ fun TaskNotesModuleScreen() {
                             .fillMaxWidth()
                             .padding(12.dp)
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Checkbox(
-                                checked = task.isDone,
-                                onCheckedChange = { isChecked ->
-                                    val index = taskList.indexOfFirst { it.id == task.id }
-                                    if (index != -1) {
-                                        taskList[index] = taskList[index].copy(isDone = isChecked)
-                                    }
-                                },
-                                colors = CheckboxDefaults.colors(checkedColor = MaterialTheme.colorScheme.primary)
-                            )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Checkbox(
+                                    checked = task.isDone,
+                                    onCheckedChange = { isChecked ->
+                                        val index = taskList.indexOfFirst { it.id == task.id }
+                                        if (index != -1) {
+                                            taskList[index] = taskList[index].copy(isDone = isChecked)
+                                        }
+                                    },
+                                    colors = CheckboxDefaults.colors(checkedColor = MaterialTheme.colorScheme.primary)
+                                )
 
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = task.title,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (task.isDone) MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f) else MaterialTheme.colorScheme.onBackground
-                                )
-                                Text(
-                                    text = "Thời hạn: ${task.dueDate} • Thẻ: ${getCategoryLabel(task.category)}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f)
-                                )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = task.title,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (task.isDone) MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f) else MaterialTheme.colorScheme.onBackground
+                                    )
+                                    Text(
+                                        text = "Thời hạn: ${task.dueDate} • Thẻ: ${getCategoryLabel(task.category)}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f)
+                                    )
+                                }
+                            }
+
+                            // Edit & Delete Action Buttons
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                IconButton(onClick = { editingTask = task }) {
+                                    Icon(
+                                        imageVector = Icons.Default.Edit,
+                                        contentDescription = "Sửa",
+                                        tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f)
+                                    )
+                                }
+                                IconButton(onClick = { taskToDelete = task }) {
+                                    Icon(
+                                        imageVector = Icons.Default.Delete,
+                                        contentDescription = "Xóa",
+                                        tint = Color.Red.copy(alpha = 0.7f)
+                                    )
+                                }
                             }
                         }
 
@@ -274,6 +323,130 @@ fun TaskNotesModuleScreen() {
                 }
             }
         }
+    }
+
+    // Confirm Delete Dialog
+    taskToDelete?.let { task ->
+        AlertDialog(
+            onDismissRequest = { taskToDelete = null },
+            title = {
+                Text(
+                    text = "Xác nhận xóa",
+                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.titleMedium
+                )
+            },
+            text = {
+                Text("Bạn có chắc chắn muốn xóa \"${task.title}\" không?")
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        taskList.removeIf { it.id == task.id }
+                        Toast.makeText(context, "Đã xóa thành công!", Toast.LENGTH_SHORT).show()
+                        taskToDelete = null
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = Color.Red)
+                ) {
+                    Text("Xóa", color = Color.White)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { taskToDelete = null }) {
+                    Text("Hủy")
+                }
+            }
+        )
+    }
+
+    // Dialog Edit Task / Meeting Note
+    editingTask?.let { task ->
+        var title by remember { mutableStateOf(task.title) }
+        var dueDate by remember { mutableStateOf(task.dueDate) }
+        var location by remember { mutableStateOf(task.meetingLocation) }
+        var chairperson by remember { mutableStateOf(task.meetingChairperson) }
+        var minutes by remember { mutableStateOf(task.meetingMinutes) }
+        var conclusion by remember { mutableStateOf(task.meetingConclusion) }
+
+        AlertDialog(
+            onDismissRequest = { editingTask = null },
+            title = {
+                Text(
+                    text = if (task.category == "CUOC_HOP") "Chỉnh sửa Ghi chép Cuộc họp" else "Chỉnh sửa Nhắc việc",
+                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.titleMedium
+                )
+            },
+            text = {
+                Column {
+                    OutlinedTextField(
+                        value = title,
+                        onValueChange = { title = it },
+                        label = { Text("Tiêu đề *") },
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)
+                    )
+                    OutlinedTextField(
+                        value = dueDate,
+                        onValueChange = { dueDate = it },
+                        label = { Text("Thời gian / Hạn việc") },
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)
+                    )
+                    if (task.category == "CUOC_HOP") {
+                        OutlinedTextField(
+                            value = location,
+                            onValueChange = { location = it },
+                            label = { Text("Địa điểm") },
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)
+                        )
+                        OutlinedTextField(
+                            value = chairperson,
+                            onValueChange = { chairperson = it },
+                            label = { Text("Chủ trì") },
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)
+                        )
+                        OutlinedTextField(
+                            value = minutes,
+                            onValueChange = { minutes = it },
+                            label = { Text("Nội dung / Biên bản họp") },
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)
+                        )
+                        OutlinedTextField(
+                            value = conclusion,
+                            onValueChange = { conclusion = it },
+                            label = { Text("Kết luận & Nhiệm vụ") },
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val index = taskList.indexOfFirst { it.id == task.id }
+                        if (index != -1) {
+                            taskList[index] = task.copy(
+                                title = title,
+                                dueDate = dueDate,
+                                meetingLocation = location,
+                                meetingChairperson = chairperson,
+                                meetingMinutes = minutes,
+                                meetingConclusion = conclusion
+                            )
+                        }
+                        editingTask = null
+                        Toast.makeText(context, "Đã lưu thay đổi!", Toast.LENGTH_SHORT).show()
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
+                ) {
+                    Text("Lưu thay đổi")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { editingTask = null }) {
+                    Text("Hủy")
+                }
+            }
+        )
     }
 
     // Material 3 Date Picker Dialog
