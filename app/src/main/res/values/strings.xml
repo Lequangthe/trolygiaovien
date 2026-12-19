@@ -1,0 +1,9 @@
+<resources>
+    <string name="app_name">Trợ lý Giáo viên</string>
+    <string name="tab_today">Hôm nay</string>
+    <string name="tab_tasks">Công việc</string>
+    <string name="tab_classroom">Lớp học</string>
+    <string name="tab_profile">Cá nhân</string>
+    <string name="widget_schedule_desc">Widget Lịch dạy Lớp 3A6 trong ngày</string>
+    <string name="widget_tasks_desc">Widget Nhắc việc sắp đến hạn</string>
+</resources>
