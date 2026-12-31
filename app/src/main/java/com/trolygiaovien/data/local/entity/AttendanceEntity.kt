@@ -15,13 +15,20 @@ import androidx.room.PrimaryKey
             onDelete = ForeignKey.CASCADE
         )
     ],
-    indices = [Index(value = ["studentId", "date"])]
+    indices = [
+        Index(
+            value = ["studentId", "date", "session"],
+            unique = true,
+            name = "index_attendance_studentId_date_session"
+        )
+    ]
 )
 data class AttendanceEntity(
     @PrimaryKey(autoGenerate = true)
     val id: Long = 0,
     val studentId: Long,
     val date: String, // YYYY-MM-DD
+    val session: String = "Sáng", // "Sáng" or "Chiều"
     val status: String, // "PRESENT", "EXCUSED", "UNEXCUSED"
     val reason: String = ""
 )

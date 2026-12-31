@@ -36,6 +36,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -48,55 +50,49 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.trolygiaovien.data.local.entity.StudentEntity
+import androidx.hilt.navigation.compose.hiltViewModel
 import com.trolygiaovien.ui.theme.ErrorRed
 import com.trolygiaovien.ui.theme.InfoBlue
 import com.trolygiaovien.ui.theme.SuccessGreen
 import java.time.Instant
-import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-
-data class AttendanceHistoryLog(
-    val date: String,
-    val session: String,
-    val totalStudents: Int,
-    val presentCount: Int,
-    val absentCount: Int,
-    val absentStudents: List<String>
-)
+import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AttendanceModuleScreen(
-    students: List<StudentEntity> = defaultRealStudents()
+    viewModel: AttendanceViewModel = hiltViewModel()
 ) {
     val context = LocalContext.current
     var selectedTab by remember { mutableStateOf(0) } // 0: Điểm danh mới, 1: Lịch sử & Thống kê
 
-    var selectedDate by remember { mutableStateOf(LocalDate.now().toString()) }
-    var selectedSession by remember { mutableStateOf("Sáng") }
+    val students by viewModel.students.collectAsState()
+    val selectedDate by viewModel.selectedDate.collectAsState()
+    val selectedSession by viewModel.selectedSession.collectAsState()
+    val savedSlotRecords by viewModel.savedSlotRecords.collectAsState()
+    val allAttendanceRecords by viewModel.allAttendanceRecords.collectAsState()
+
     var showDatePickerDialog by remember { mutableStateOf(false) }
 
-    val attendanceMap = remember {
-        mutableStateMapOf<Long, String>().apply {
-            students.forEach { this[it.id] = "PRESENT" }
+    val attendanceMap = remember { mutableStateMapOf<Long, String>() }
+
+    LaunchedEffect(students, savedSlotRecords, selectedDate, selectedSession) {
+        attendanceMap.clear()
+        students.forEach { student ->
+            attendanceMap[student.id] = savedSlotRecords[student.id] ?: "PRESENT"
         }
     }
 
-    val presentCount = attendanceMap.values.count { it == "PRESENT" }
+    val presentCount = students.count { (attendanceMap[it.id] ?: "PRESENT") == "PRESENT" }
     val absentCount = students.size - presentCount
+    val isAlreadySaved = savedSlotRecords.isNotEmpty()
 
-    // Mock History Logs
-    val historyLogs = remember {
-        listOf(
-            AttendanceHistoryLog("2026-12-18", "Sáng", 12, 11, 1, listOf("Trần Văn Trấn (Không phép)")),
-            AttendanceHistoryLog("2026-12-17", "Sáng", 12, 12, 0, emptyList()),
-            AttendanceHistoryLog("2026-12-16", "Sáng", 12, 12, 0, emptyList()),
-            AttendanceHistoryLog("2026-12-15", "Sáng", 12, 11, 1, listOf("Lê Thị Diệu (Có phép)")),
-            AttendanceHistoryLog("2026-12-12", "Chiều", 12, 11, 1, listOf("Trần Gia Duy (Có phép)")),
-            AttendanceHistoryLog("2026-12-10", "Sáng", 12, 11, 1, listOf("Trần Gia Duy (Có phép)"))
-        )
+    val historyLogs = remember(allAttendanceRecords, students) {
+        AttendanceViewModel.buildHistoryLogs(allAttendanceRecords, students)
+    }
+    val absenceSummary = remember(allAttendanceRecords) {
+        AttendanceViewModel.buildAbsenceSummary(allAttendanceRecords)
     }
 
     Column(
@@ -109,7 +105,7 @@ fun AttendanceModuleScreen(
             Tab(
                 selected = selectedTab == 0,
                 onClick = { selectedTab = 0 },
-                text = { Text("📋 Điểm danh mới", fontWeight = FontWeight.Bold) }
+                text = { Text("📋 Điểm danh", fontWeight = FontWeight.Bold) }
             )
             Tab(
                 selected = selectedTab == 1,
@@ -134,19 +130,29 @@ fun AttendanceModuleScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(16.dp)
+                            .padding(14.dp)
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                text = "📋 Điểm danh Lớp 3A6 ($selectedDate)",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary
-                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "📋 Điểm danh ($selectedDate)",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                                if (isAlreadySaved) {
+                                    Text(
+                                        text = "✅ Đã lưu buổi $selectedSession (chạm Lưu để cập nhật)",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = SuccessGreen,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
+                            }
                             IconButton(onClick = { showDatePickerDialog = true }) {
                                 Icon(
                                     imageVector = Icons.Default.CalendarMonth,
@@ -159,19 +165,19 @@ fun AttendanceModuleScreen(
                         Text(
                             text = "Sĩ số: ${students.size} HS (Có mặt: $presentCount • Vắng: $absentCount)",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f)
+                            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.75f)
                         )
 
                         Spacer(modifier = Modifier.height(8.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             FilterChip(
                                 selected = selectedSession == "Sáng",
-                                onClick = { selectedSession = "Sáng" },
+                                onClick = { viewModel.selectSession("Sáng") },
                                 label = { Text("Buổi Sáng") }
                             )
                             FilterChip(
                                 selected = selectedSession == "Chiều",
-                                onClick = { selectedSession = "Chiều" },
+                                onClick = { viewModel.selectSession("Chiều") },
                                 label = { Text("Buổi Chiều") }
                             )
                         }
@@ -180,65 +186,88 @@ fun AttendanceModuleScreen(
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                // Real Student Attendance List
-                LazyColumn(
-                    modifier = Modifier.weight(1f)
-                ) {
-                    itemsIndexed(students) { index, student ->
-                        val status = attendanceMap[student.id] ?: "PRESENT"
+                if (students.isEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "Chưa có học sinh trong lớp. Hãy thêm hoặc nhập Excel ở tab Lớp học.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f)
+                        )
+                    }
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        itemsIndexed(students, key = { _, s -> s.id }) { index, student ->
+                            val status = attendanceMap[student.id] ?: "PRESENT"
 
-                        Card(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 4.dp),
-                            shape = RoundedCornerShape(12.dp),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-                        ) {
-                            Row(
+                            Card(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(12.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
+                                    .padding(vertical = 4.dp),
+                                shape = RoundedCornerShape(12.dp),
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
                             ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = "${index + 1}. ${student.fullName}",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                    if (student.isMonitor) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(12.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
                                         Text(
-                                            text = "🌟 Lớp trưởng",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.primary,
-                                            fontWeight = FontWeight.Bold
+                                            text = "${index + 1}. ${student.fullName}",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            fontWeight = FontWeight.Bold,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        if (student.isMonitor) {
+                                            Text(
+                                                text = "🌟 Lớp trưởng",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.primary,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        }
+                                    }
+
+                                    Spacer(modifier = Modifier.height(8.dp))
+
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        AttendanceChip(
+                                            label = "Có mặt",
+                                            color = SuccessGreen,
+                                            isSelected = status == "PRESENT",
+                                            onClick = { attendanceMap[student.id] = "PRESENT" },
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        AttendanceChip(
+                                            label = "Có phép",
+                                            color = InfoBlue,
+                                            isSelected = status == "EXCUSED",
+                                            onClick = { attendanceMap[student.id] = "EXCUSED" },
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        AttendanceChip(
+                                            label = "K.Phép",
+                                            color = ErrorRed,
+                                            isSelected = status == "UNEXCUSED",
+                                            onClick = { attendanceMap[student.id] = "UNEXCUSED" },
+                                            modifier = Modifier.weight(1f)
                                         )
                                     }
-                                }
-
-                                Row {
-                                    AttendanceChip(
-                                        label = "Có mặt",
-                                        color = SuccessGreen,
-                                        isSelected = status == "PRESENT",
-                                        onClick = { attendanceMap[student.id] = "PRESENT" }
-                                    )
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    AttendanceChip(
-                                        label = "Có phép",
-                                        color = InfoBlue,
-                                        isSelected = status == "EXCUSED",
-                                        onClick = { attendanceMap[student.id] = "EXCUSED" }
-                                    )
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    AttendanceChip(
-                                        label = "K.Phép",
-                                        color = ErrorRed,
-                                        isSelected = status == "UNEXCUSED",
-                                        onClick = { attendanceMap[student.id] = "UNEXCUSED" }
-                                    )
                                 }
                             }
                         }
@@ -248,24 +277,46 @@ fun AttendanceModuleScreen(
                 Spacer(modifier = Modifier.height(8.dp))
 
                 Button(
+                    enabled = students.isNotEmpty(),
                     onClick = {
-                        Toast.makeText(context, "Đã lưu điểm danh Lớp 3A6 buổi $selectedSession ($selectedDate) thành công!", Toast.LENGTH_SHORT).show()
+                        viewModel.saveAttendance(
+                            date = selectedDate,
+                            session = selectedSession,
+                            studentsList = students,
+                            statusMap = attendanceMap.toMap()
+                        )
+                        Toast.makeText(
+                            context,
+                            "Đã lưu điểm danh buổi $selectedSession ($selectedDate)!",
+                            Toast.LENGTH_SHORT
+                        ).show()
                     },
                     modifier = Modifier.fillMaxWidth(),
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
                 ) {
-                    Text("Lưu điểm danh Lớp 3A6 ($selectedSession)")
+                    Text(
+                        if (isAlreadySaved) "Cập nhật điểm danh ($selectedSession)"
+                        else "Lưu điểm danh ($selectedSession)"
+                    )
                 }
             }
         } else {
             // ---------------- TAB 2: THỐNG KÊ & LỊCH SỬ ----------------
+            val totalSessions = historyLogs.size
+            val totalChecks = allAttendanceRecords.size
+            val totalPresent = allAttendanceRecords.count { it.status == "PRESENT" }
+            val avgRate = if (totalChecks > 0) {
+                String.format(Locale.US, "%.1f%%", totalPresent * 100.0 / totalChecks)
+            } else {
+                "—"
+            }
+
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(16.dp)
             ) {
                 item {
-                    // Summary Card
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(16.dp),
@@ -273,14 +324,14 @@ fun AttendanceModuleScreen(
                     ) {
                         Column(modifier = Modifier.padding(16.dp)) {
                             Text(
-                                text = "📊 Tổng quan Chuyên cần Lớp 3A6",
+                                text = "📊 Tổng quan Chuyên cần",
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = Color.White
                             )
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
-                                text = "• Sĩ số lớp: 12 học sinh\n• Tổng số buổi đã điểm danh: 42 buổi\n• Tỷ lệ chuyên cần trung bình: 98.8%",
+                                text = "• Sĩ số lớp: ${students.size} học sinh\n• Tổng số buổi đã điểm danh: $totalSessions buổi\n• Tỷ lệ chuyên cần trung bình: $avgRate",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = Color.White.copy(alpha = 0.9f)
                             )
@@ -298,14 +349,16 @@ fun AttendanceModuleScreen(
                     Spacer(modifier = Modifier.height(6.dp))
                 }
 
-                itemsIndexed(students) { index, student ->
-                    val totalAbsences = when (student.studentCode) {
-                        "HS3A6_02" -> "1 buổi (Có phép)"
-                        "HS3A6_03" -> "2 buổi (Có phép)"
-                        "HS3A6_09" -> "1 buổi (Không phép)"
-                        else -> "0 buổi"
+                itemsIndexed(students, key = { _, s -> "stat_${s.id}" }) { index, student ->
+                    val stats = absenceSummary[student.id] ?: StudentAbsenceCount()
+                    val summaryText = when {
+                        stats.totalAbsent == 0 -> "0 buổi"
+                        stats.excusedCount > 0 && stats.unexcusedCount > 0 ->
+                            "${stats.totalAbsent} buổi (${stats.excusedCount} P, ${stats.unexcusedCount} KP)"
+                        stats.excusedCount > 0 -> "${stats.excusedCount} buổi (Có phép)"
+                        else -> "${stats.unexcusedCount} buổi (Không phép)"
                     }
-                    val isAbsent = totalAbsences != "0 buổi"
+                    val isAbsent = stats.totalAbsent > 0
 
                     Card(
                         modifier = Modifier
@@ -325,16 +378,18 @@ fun AttendanceModuleScreen(
                             Text(
                                 text = "${index + 1}. ${student.fullName}",
                                 style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.SemiBold
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.weight(1f)
                             )
+                            Spacer(modifier = Modifier.width(8.dp))
                             Box(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(6.dp))
-                                    .background(if (isAbsent) Color.Red.copy(alpha = 0.12f) else SuccessGreen.copy(alpha = 0.12f))
+                                    .background(if (isAbsent) ErrorRed.copy(alpha = 0.12f) else SuccessGreen.copy(alpha = 0.12f))
                                     .padding(horizontal = 8.dp, vertical = 4.dp)
                             ) {
                                 Text(
-                                    text = totalAbsences,
+                                    text = summaryText,
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Bold,
                                     color = if (isAbsent) ErrorRed else SuccessGreen
@@ -355,45 +410,62 @@ fun AttendanceModuleScreen(
                     Spacer(modifier = Modifier.height(6.dp))
                 }
 
-                items(historyLogs) { log ->
-                    Card(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 4.dp),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-                    ) {
-                        Column(modifier = Modifier.padding(12.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Text(
-                                    text = "Ngày: ${log.date} (${log.session})",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Text(
-                                    text = if (log.absentCount == 0) "✅ Đủ 100%" else "⚠️ Vắng ${log.absentCount} HS",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (log.absentCount == 0) SuccessGreen else ErrorRed
-                                )
-                            }
-                            Spacer(modifier = Modifier.height(4.dp))
+                if (historyLogs.isEmpty()) {
+                    item {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                        ) {
                             Text(
-                                text = "Hiện diện: ${log.presentCount}/${log.totalStudents} HS",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f)
+                                text = "Chưa có buổi điểm danh nào được lưu.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
+                                modifier = Modifier.padding(16.dp)
                             )
-                            if (log.absentStudents.isNotEmpty()) {
+                        }
+                    }
+                } else {
+                    items(historyLogs, key = { "${it.date}_${it.session}" }) { log ->
+                        Card(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 4.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                        ) {
+                            Column(modifier = Modifier.padding(12.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        text = "Ngày: ${log.date} (${log.session})",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Text(
+                                        text = if (log.absentCount == 0) "✅ Đủ 100%" else "⚠️ Vắng ${log.absentCount} HS",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (log.absentCount == 0) SuccessGreen else ErrorRed
+                                    )
+                                }
+                                Spacer(modifier = Modifier.height(4.dp))
                                 Text(
-                                    text = "Học sinh vắng: ${log.absentStudents.joinToString(", ")}",
+                                    text = "Hiện diện: ${log.presentCount}/${log.totalStudents} HS",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = ErrorRed,
-                                    fontWeight = FontWeight.SemiBold
+                                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f)
                                 )
+                                if (log.absentStudents.isNotEmpty()) {
+                                    Text(
+                                        text = "Học sinh vắng: ${log.absentStudents.joinToString(", ")}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = ErrorRed,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
                             }
                         }
                     }
@@ -412,7 +484,7 @@ fun AttendanceModuleScreen(
                     onClick = {
                         datePickerState.selectedDateMillis?.let { millis ->
                             val date = Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).toLocalDate()
-                            selectedDate = date.format(DateTimeFormatter.ofPattern("yyyy-MM-dd"))
+                            viewModel.selectDate(date.format(DateTimeFormatter.ofPattern("yyyy-MM-dd")))
                         }
                         showDatePickerDialog = false
                     }
@@ -432,14 +504,16 @@ fun AttendanceChip(
     label: String,
     color: Color,
     isSelected: Boolean,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     Box(
-        modifier = Modifier
+        modifier = modifier
             .clip(RoundedCornerShape(8.dp))
             .background(if (isSelected) color else color.copy(alpha = 0.12f))
             .clickable { onClick() }
-            .padding(horizontal = 8.dp, vertical = 6.dp)
+            .padding(horizontal = 8.dp, vertical = 8.dp),
+        contentAlignment = Alignment.Center
     ) {
         Text(
             text = label,
@@ -448,21 +522,4 @@ fun AttendanceChip(
             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
         )
     }
-}
-
-private fun defaultRealStudents(): List<StudentEntity> {
-    return listOf(
-        StudentEntity(1, 1, "HS3A6_01", "Võ Ngọc Kim Chi", "Nữ", "05/07/2015", placeOfBirth = "Bệnh viện đa khoa Đồng Tháp, tỉnh Đồng Tháp", ethnicity = "Kinh", address = "Phú Lợi B, Xã Long Phú Thuận, Đồng Tháp", phone = "0813507768", parentName = "Võ Văn Toàn", parentPhone = "0813507768", isMonitor = true),
-        StudentEntity(2, 1, "HS3A6_02", "Lê Thị Diệu", "Nữ", "23/05/2018", placeOfBirth = "Bệnh viện đa khoa khu vực Hồng Ngự, tỉnh Đồng Tháp", ethnicity = "Kinh", address = "Ấp Long Thạnh, Xã Long Phú Thuận, Đồng Tháp", phone = "0358571127", parentName = "Lâm Thị Ngọc Liền", parentPhone = "0358571127"),
-        StudentEntity(3, 1, "HS3A6_03", "Trần Gia Duy", "Nam", "27/04/2018", placeOfBirth = "Bệnh viện đa khoa khu vực Hồng Ngự, tỉnh Đồng Tháp", ethnicity = "Kinh", address = "Phú Lợi B, Xã Long Phú Thuận, Đồng Tháp", phone = "0328352835", parentName = "Võ Thị Ngà", parentPhone = "0328352835", notes = "HS có khó khăn học tập"),
-        StudentEntity(4, 1, "HS3A6_04", "Trần Nguyễn Khả Hân", "Nữ", "06/08/2018", placeOfBirth = "Bệnh viện đa khoa khu vực Hồng Ngự, tỉnh Đồng Tháp", ethnicity = "Kinh", address = "Ấp Long Thạnh, Xã Long Phú Thuận, Đồng Tháp", phone = "0384480893", parentName = "Nguyễn Thị Vàng", parentPhone = "0384480893"),
-        StudentEntity(5, 1, "HS3A6_05", "Trần Thị Kim Hân", "Nữ", "11/05/2018", placeOfBirth = "Bệnh viện đa khoa khu vực Hồng Ngự, tỉnh Đồng Tháp", ethnicity = "Kinh", address = "Ấp Phú Lợi B, Xã Long Phú Thuận, Đồng Tháp", phone = "0867654089", parentName = "Dương Thị Mộng Quyền", parentPhone = "0867654089"),
-        StudentEntity(6, 1, "HS3A6_06", "Huỳnh Phi Học", "Nam", "16/06/2018", placeOfBirth = "Bệnh viện đa khoa, tỉnh Đồng Tháp", ethnicity = "Kinh", address = "Ấp Phú Lợi B, Xã Tân Long, Đồng Tháp", phone = "0339361129", parentName = "Lý Thị Diễm Kiều", parentPhone = "0339361129"),
-        StudentEntity(7, 1, "HS3A6_07", "Huỳnh Nguyễn Bảo Ngọc", "Nữ", "20/10/2018", placeOfBirth = "Bệnh viện đa khoa khu vực Tân Châu, tỉnh An Giang", ethnicity = "Kinh", address = "Ấp Phú Lợi B, Xã Long Phú Thuận, Đồng Tháp", phone = "0917659228", parentName = "Nguyễn Thị Mai", parentPhone = "0917659228"),
-        StudentEntity(8, 1, "HS3A6_08", "Lý Nguyễn Anh Thư", "Nữ", "22/09/2018", placeOfBirth = "Bệnh viện đa khoa khu vực Hồng Ngự, tỉnh Đồng Tháp", ethnicity = "Kinh", address = "Ấp Phú Lợi B, Xã Long Phú Thuận, Đồng Tháp", phone = "0858098821", parentName = "Nguyễn Thị Trúc Mai", parentPhone = "0858098821"),
-        StudentEntity(9, 1, "HS3A6_09", "Trần Văn Trấn", "Nam", "11/02/2018", placeOfBirth = "Bệnh viện đa khoa khu vực Hồng Ngự, tỉnh Đồng Tháp", ethnicity = "Kinh", address = "Ấp Phú Lợi B, Xã Long Phú Thuận, Đồng Tháp", phone = "0793353291", parentName = "Nguyễn Thị Diễm My", parentPhone = "0793353291", notes = "HS có khó khăn học tập"),
-        StudentEntity(10, 1, "HS3A6_10", "Hồ Thị Tường Vy", "Nữ", "09/04/2017", placeOfBirth = "Phường Cai Lậy, Đồng Tháp", ethnicity = "Kinh", address = "Ấp Phú Lợi B, Xã Long Phú Thuận, Đồng Tháp", phone = "0379233050", parentName = "Hồ Thị Nu", parentPhone = "0379233050", notes = "HS chỉ có mẹ"),
-        StudentEntity(11, 1, "HS3A6_11", "Nguyễn Tuấn Vỹ", "Nam", "28/02/2018", placeOfBirth = "Bệnh viện đa khoa khu vực Hồng Ngự, tỉnh Đồng Tháp", ethnicity = "Kinh", address = "Ấp Phú Lợi A, Xã Long Phú Thuận, Đồng Tháp", phone = "0358533420", parentName = "Phạm Thị Lệ Trinh", parentPhone = "0358533420"),
-        StudentEntity(12, 1, "HS3A6_12", "Tô Ngọc Yến", "Nữ", "11/12/2018", placeOfBirth = "Bệnh viện đa khoa, tỉnh Đồng Tháp", ethnicity = "Kinh", address = "Ấp Phú Lợi B, Xã Long Phú Thuận, Đồng Tháp", phone = "0343425014", parentName = "Lê Thanh Tuyền", parentPhone = "0343425014", notes = "HS có khó khăn học tập")
-    )
 }

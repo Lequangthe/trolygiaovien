@@ -38,35 +38,55 @@ class TimetableRepository @Inject constructor(
             scheduleOverrideDao.getOverridesForDate(formattedDate),
             scheduleSettingsRepository.config
         ) { baseEntries, overrides, config ->
-            val overrideMap = overrides.associateBy { "${it.session}_${it.periodIndex}" }
-
-            val periods = mutableListOf<DailyPeriodItem>()
-
-            // Morning periods (based on morningPeriodCount, e.g. 4)
-            for (p in 1..config.morningPeriodCount) {
-                val base = baseEntries.find { it.session == "MORNING" && it.periodIndex == p }
-                val key = "MORNING_$p"
-                val override = overrideMap[key]
-                val timePair = config.morningTimes.getOrNull(p - 1) ?: ("07:30" to "08:10")
-                val timeRange = "${timePair.first} - ${timePair.second}"
-
-                periods.add(createPeriodItem("MORNING", p, timeRange, base, override))
-            }
-
-            // Afternoon periods (based on afternoonPeriodCount, e.g. 3, starting at Tiết 2)
-            for (p in 1..config.afternoonPeriodCount) {
-                val periodIndexInApp = p + 1
-                val base = baseEntries.find { it.session == "AFTERNOON" && (it.periodIndex == periodIndexInApp || it.periodIndex == p) }
-                val key = "AFTERNOON_$periodIndexInApp"
-                val override = overrideMap[key]
-                val timePair = config.afternoonTimes.getOrNull(p - 1) ?: ("14:00" to "14:40")
-                val timeRange = "${timePair.first} - ${timePair.second}"
-
-                periods.add(createPeriodItem("AFTERNOON", periodIndexInApp, timeRange, base, override))
-            }
-
-            periods
+            mapDailySchedule(baseEntries, overrides, config)
         }
+    }
+
+    suspend fun saveOverride(override: ScheduleOverrideEntity) {
+        scheduleOverrideDao.insertOrUpdateOverride(override)
+    }
+
+    suspend fun removeOverride(date: String, session: String, periodIndex: Int) {
+        scheduleOverrideDao.removeOverride(date, session, periodIndex)
+    }
+
+    companion object {
+        internal fun mapDailySchedule(
+        baseEntries: List<TimetableEntity>,
+        overrides: List<ScheduleOverrideEntity>,
+        config: ScheduleSettingsConfig
+    ): List<DailyPeriodItem> {
+        val overrideMap = overrides.associateBy { "${it.session}_${it.periodIndex}" }
+        val afternoonEntries = baseEntries.filter { it.session == "AFTERNOON" }
+        val usesOneBasedAfternoon = afternoonEntries.any { it.periodIndex == 1 }
+
+        val periods = mutableListOf<DailyPeriodItem>()
+
+        // Morning periods (based on morningPeriodCount, e.g. 4)
+        for (p in 1..config.morningPeriodCount) {
+            val base = baseEntries.find { it.session == "MORNING" && it.periodIndex == p }
+            val key = "MORNING_$p"
+            val override = overrideMap[key]
+            val timePair = config.morningTimes.getOrNull(p - 1) ?: ("07:30" to "08:10")
+            val timeRange = "${timePair.first} - ${timePair.second}"
+
+            periods.add(createPeriodItem("MORNING", p, timeRange, base, override))
+        }
+
+        // Afternoon periods (based on afternoonPeriodCount, e.g. 3, starting at Tiết 2)
+        for (p in 1..config.afternoonPeriodCount) {
+            val periodIndexInApp = p + 1
+            val targetIndex = if (usesOneBasedAfternoon) p else periodIndexInApp
+            val base = afternoonEntries.find { it.periodIndex == targetIndex }
+            val key = "AFTERNOON_$periodIndexInApp"
+            val override = overrideMap[key]
+            val timePair = config.afternoonTimes.getOrNull(p - 1) ?: ("14:00" to "14:40")
+            val timeRange = "${timePair.first} - ${timePair.second}"
+
+            periods.add(createPeriodItem("AFTERNOON", periodIndexInApp, timeRange, base, override))
+        }
+
+        return periods
     }
 
     private fun createPeriodItem(
@@ -120,12 +140,5 @@ class TimetableRepository @Inject constructor(
             topicName = base?.topicName ?: ""
         )
     }
-
-    suspend fun saveOverride(override: ScheduleOverrideEntity) {
-        scheduleOverrideDao.insertOrUpdateOverride(override)
-    }
-
-    suspend fun removeOverride(date: String, session: String, periodIndex: Int) {
-        scheduleOverrideDao.removeOverride(date, session, periodIndex)
     }
 }

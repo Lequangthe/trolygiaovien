@@ -3,6 +3,7 @@ package com.trolygiaovien.di
 import android.content.Context
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.trolygiaovien.data.local.AppDatabase
 import com.trolygiaovien.data.local.SeedDataLoader
@@ -30,6 +31,48 @@ import javax.inject.Singleton
 @InstallIn(SingletonComponent::class)
 object DatabaseModule {
 
+    private val MIGRATION_4_5 = object : Migration(4, 5) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                """
+                DELETE FROM schedule_overrides
+                WHERE id NOT IN (
+                    SELECT MAX(id) FROM schedule_overrides GROUP BY date, session, periodIndex
+                )
+                """.trimIndent()
+            )
+            db.execSQL(
+                """
+                CREATE UNIQUE INDEX IF NOT EXISTS index_schedule_overrides_date_session_periodIndex
+                ON schedule_overrides(date, session, periodIndex)
+                """.trimIndent()
+            )
+        }
+    }
+
+    private val MIGRATION_5_6 = object : Migration(5, 6) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "ALTER TABLE attendance ADD COLUMN session TEXT NOT NULL DEFAULT 'Sáng'"
+            )
+            db.execSQL(
+                """
+                DELETE FROM attendance
+                WHERE id NOT IN (
+                    SELECT MAX(id) FROM attendance GROUP BY studentId, date, session
+                )
+                """.trimIndent()
+            )
+            db.execSQL("DROP INDEX IF EXISTS index_attendance_studentId_date")
+            db.execSQL(
+                """
+                CREATE UNIQUE INDEX IF NOT EXISTS index_attendance_studentId_date_session
+                ON attendance(studentId, date, session)
+                """.trimIndent()
+            )
+        }
+    }
+
     @Provides
     @Singleton
     fun provideAppDatabase(
@@ -41,6 +84,7 @@ object DatabaseModule {
             AppDatabase::class.java,
             "trolygiaovien.db"
         )
+            .addMigrations(MIGRATION_4_5, MIGRATION_5_6)
             .fallbackToDestructiveMigration()
             .addCallback(object : RoomDatabase.Callback() {
                 override fun onCreate(db: SupportSQLiteDatabase) {

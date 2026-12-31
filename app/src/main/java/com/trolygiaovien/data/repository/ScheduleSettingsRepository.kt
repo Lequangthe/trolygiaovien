@@ -44,6 +44,9 @@ class ScheduleSettingsRepository @Inject constructor(
         val week1Anchor = prefs.getString("week1Anchor", "07/09/2026") ?: "07/09/2026"
         val morningCount = prefs.getInt("morningCount", 4)
         val afternoonCount = prefs.getInt("afternoonCount", 3)
+        val defaults = ScheduleSettingsConfig()
+        val morningTimes = decodeTimes(prefs.getString("morningTimes", null)) ?: defaults.morningTimes
+        val afternoonTimes = decodeTimes(prefs.getString("afternoonTimes", null)) ?: defaults.afternoonTimes
 
         return ScheduleSettingsConfig(
             isPersistentNotificationEnabled = isPersistent,
@@ -51,7 +54,9 @@ class ScheduleSettingsRepository @Inject constructor(
             endDate = endDate,
             week1AnchorDate = week1Anchor,
             morningPeriodCount = morningCount,
-            afternoonPeriodCount = afternoonCount
+            afternoonPeriodCount = afternoonCount,
+            morningTimes = morningTimes,
+            afternoonTimes = afternoonTimes
         )
     }
 
@@ -63,7 +68,25 @@ class ScheduleSettingsRepository @Inject constructor(
             .putString("week1Anchor", newConfig.week1AnchorDate)
             .putInt("morningCount", newConfig.morningPeriodCount)
             .putInt("afternoonCount", newConfig.afternoonPeriodCount)
+            .putString("morningTimes", encodeTimes(newConfig.morningTimes))
+            .putString("afternoonTimes", encodeTimes(newConfig.afternoonTimes))
             .apply()
         _config.value = newConfig
+    }
+
+    private fun encodeTimes(times: List<Pair<String, String>>): String =
+        times.joinToString("|") { "${it.first}-${it.second}" }
+
+    private fun decodeTimes(raw: String?): List<Pair<String, String>>? {
+        if (raw.isNullOrBlank()) return null
+        val parsed = raw.split("|").mapNotNull { entry ->
+            val parts = entry.split("-")
+            if (parts.size == 2 && parts[0].isNotBlank() && parts[1].isNotBlank()) {
+                parts[0] to parts[1]
+            } else {
+                null
+            }
+        }
+        return parsed.ifEmpty { null }
     }
 }

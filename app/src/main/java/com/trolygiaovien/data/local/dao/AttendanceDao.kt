@@ -12,6 +12,12 @@ interface AttendanceDao {
     @Query("SELECT * FROM attendance WHERE date = :date")
     fun getAttendanceByDate(date: String): Flow<List<AttendanceEntity>>
 
+    @Query("SELECT * FROM attendance WHERE date = :date AND session = :session")
+    fun getAttendanceByDateAndSession(date: String, session: String): Flow<List<AttendanceEntity>>
+
+    @Query("SELECT * FROM attendance ORDER BY date DESC, session DESC")
+    fun getAllAttendance(): Flow<List<AttendanceEntity>>
+
     @Query("SELECT * FROM attendance WHERE studentId = :studentId ORDER BY date DESC")
     fun getAttendanceForStudent(studentId: Long): Flow<List<AttendanceEntity>>
 

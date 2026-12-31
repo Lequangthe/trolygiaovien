@@ -33,7 +33,7 @@ import com.trolygiaovien.data.local.entity.TimetableEntity
         TaskNoteEntity::class,
         ClassFundEntity::class
     ],
-    version = 4,
+    version = 6,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
